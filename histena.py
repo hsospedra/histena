@@ -18,6 +18,23 @@ from KeywordUI import *
 from threading import Timer
 import functools
 import tkintermapview
+from PIL import Image, ImageDraw, ImageFont, ImageTk
+import math
+import customtkinter as ctk
+
+def blend_colors(background, foreground, alpha=0.35):
+    # Convert hexadecimal colors to RGB
+    bg = tuple(int(background[i:i+2], 16) for i in (1, 3, 5))
+    fg = tuple(int(foreground[i:i+2], 16) for i in (1, 3, 5))
+
+    # Blend colors using alpha transparency
+    result = []
+
+    for b, f in zip(bg, fg):
+        value = round(b * (1 - alpha) + f * alpha)
+        result.append(value)
+
+    return "#{:02x}{:02x}{:02x}".format(*result)
 
 class RepeatedTimer(object):
     def __init__(self, interval, function, *args, **kwargs):
@@ -92,7 +109,7 @@ class NewWork(tk.Toplevel):
         cancelButton.pack(side=tk.RIGHT)
         self._okButton = tk.Button(frame, text ="ok",command=self.ok)
         self._okButton.pack(side=tk.RIGHT)
-        self._okButton.config(state=tk.DISABLED)
+        self._okButton.configure(state=tk.DISABLED)
 
     def cancel(self):
         print("oeoeoe")
@@ -111,9 +128,9 @@ class NewWork(tk.Toplevel):
 
     def enableEntry(self, var, index, mode):
         if self._title.get()=="":
-            self._okButton.config(state=tk.DISABLED)
+            self._okButton.configure(state=tk.DISABLED)
         else:
-            self._okButton.config(state=tk.NORMAL)
+            self._okButton.configure(state=tk.NORMAL)
 
     # callbacks
 def compareByDate(item):
@@ -233,9 +250,9 @@ class UI(object):
     def clearDoc(self):
         self.clearAnnotation()
         
-        self._text.config(state=tk.NORMAL)
+        self._text.configure(state=tk.NORMAL)
         self._text.delete("1.0", tk.END)
-        self._text.config(state=tk.DISABLED)
+        self._text.configure(state=tk.DISABLED)
 
         self._titleInfo.set("-")
         self._refInfo.set("-")
@@ -318,10 +335,10 @@ class UI(object):
         records = dbAnnot.db.execute("SELECT * from docs where ID="+str(docId))
         doc = records.fetchone()
 
-        self._text.config(state=tk.NORMAL)
+        self._text.configure(state=tk.NORMAL)
         self._text.delete("1.0", tk.END)
         self._text.insert(tk.INSERT, doc[4]) 
-        self._text.config(state=tk.DISABLED)
+        self._text.configure(state=tk.DISABLED)
 
         self._titleInfo.set(doc[2])
         self._dateInfo.set(doc[3])
@@ -348,14 +365,14 @@ class UI(object):
         self.clearAnnotation()
         ranges = self.getSelectedWords()
         if ranges == None:
-            self._annotate.config(state=tk.DISABLED)
+            self._annotate.configure(state=tk.DISABLED)
             return
-        self._annotate.config(state=tk.NORMAL)
+        self._annotate.configure(state=tk.NORMAL)
         self._citedText.insert(tk.INSERT, self._text.get(*ranges))
 
     def clearAnnotation(self):
         self._citedText.delete("1.0", tk.END)
-        self._annotate.config(state=tk.DISABLED)
+        self._annotate.configure(state=tk.DISABLED)
 
     def getSelectedWords(self):       
         ranges = self._text.tag_ranges(tk.SEL)
@@ -397,26 +414,75 @@ class UI(object):
             return
 
 
-    def resetTags(self):       
+    def resetTags(self):
         self._annotations = []
 
+        # Remove previous overlap tags
         for tag in self._text.tag_names():
             if tag.startswith("overlap_"):
                 self._text.tag_delete(tag)
 
-        # clear tags before adding them
+        # Remove previous annotation tags
         self._text.tag_delete("keyword")
         self._text.tag_delete("location")
         self._text.tag_delete("person")
 
-        self._text.tag_config("keyword", background="#A8DDB5", foreground="black", font=("arial", self.fontSize, "bold"))
-        self._text.tag_config("location", background="#FFE28A", foreground="black", font=("arial", self.fontSize, "bold"))
-        self._text.tag_config("person", background="#F17A7A", foreground="black", font=("arial", self.fontSize, "bold"))
+        # Original annotation colors
+        self.tagColors = {
+            "keyword": "#A8DDB5",
+            "location": "#FFE28A",
+            "person": "#F17A7A"
+        }
 
-         # Overlap colors
-        self._text.tag_config("overlap_location_person", background="#F8AE82")
-        self._text.tag_config("overlap_keyword_location", background="#D4E09F")
-        self._text.tag_config("overlap_keyword_person", background="#CCACA8")
+        ## Configure transparency based on appearance mode
+        if ctk.get_appearance_mode() == "Dark":
+            self.tagAlpha = 0.80
+        else:
+            self.tagAlpha = 0.40
+        # Use dark text for annotations in both appearance modes
+        textColor = "#202329"
+
+        # Configure annotation appearance
+        for tag, color in self.tagColors.items():
+            blendedColor = blend_colors(
+                self.textBackground,
+                color,
+                self.tagAlpha
+            )
+
+            self._text.tag_config(
+                tag,
+                background=blendedColor,
+                foreground=textColor,
+                font=("Arial", self.fontSize)
+            )
+
+        # Configure overlap colors for two annotation types
+        for type1, type2 in [
+            ("keyword", "location"),
+            ("keyword", "person"),
+            ("location", "person")
+        ]:
+            overlapColor = blend_colors(
+                self.textBackground,
+                self.tagColors[type1],
+                self.tagAlpha
+            )
+
+            overlapColor = blend_colors(
+                overlapColor,
+                self.tagColors[type2],
+                self.tagAlpha
+            )
+
+            overlapTag = "overlap_" + type1 + "_" + type2
+
+            self._text.tag_config(
+                overlapTag,
+                background=overlapColor,
+                foreground=textColor,
+                font=("Arial", self.fontSize)
+            )
 
     
     def updateAnnotations(self):
@@ -474,15 +540,97 @@ class UI(object):
 
         self._text.tag_raise("sel")
 
+        
     def createMapTab(self):
 
         # Create the Map tab
         self._mapTab = ttk.Frame(self._tabs)
         self._tabs.add(self._mapTab, text="map")
 
+        # Create the sidebar on the left
+        self._mapSidebar = ttk.Frame(self._mapTab, width=300)
+        self._mapSidebar.pack(side=tk.LEFT, fill=tk.Y)
+        self._mapSidebar.pack_propagate(False)
+
+        # Create the map area on the right
+        self._mapFrame = ttk.Frame(self._mapTab)
+        self._mapFrame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        # Add a temporary title to the sidebar
+        self._mapSidebarLabel = tk.Label(
+            self._mapSidebar,
+            text="Explore locations",
+            font=("arial", 14, "bold")
+        )
+        self._mapSidebarLabel.pack(pady=20)
+
+        # Create the work list
+        self._mapWorkLabel = tk.Label(self._mapSidebar, text="Work")
+        self._mapWorkLabel.pack(anchor=tk.W, padx=10)
+
+        self._mapWorksList = tk.Listbox(
+            self._mapSidebar,
+            exportselection=False,
+            height=8
+        )
+        self._mapWorksList.pack(fill=tk.X, padx=10, pady=5)
+        self._mapWorksList.bind("<<ListboxSelect>>", self.selectMapWork)
+
+        # Create the document list
+        self._mapDocLabel = tk.Label(self._mapSidebar, text="Document")
+        self._mapDocLabel.pack(anchor=tk.W, padx=10)
+
+        self._mapDocsList = tk.Listbox(
+            self._mapSidebar,
+            exportselection=False
+        )
+
+        self._mapDocsList.pack(fill=tk.X, padx=10, pady=5)
+        self._mapDocsList.bind("<<ListboxSelect>>", self.selectMapDoc)
+
+
+        # Create the location references area
+        self._mapReferenceLabel = tk.Label(
+            self._mapSidebar,
+            text="Location references",
+            font=("arial", 12, "bold")
+        )
+        self._mapReferenceLabel.pack(
+            anchor=tk.W,
+            padx=10,
+            pady=(15, 5)
+        )
+
+        # Create the text area for original passages
+        self._mapReferenceText = tk.Text(
+            self._mapSidebar,
+            wrap=tk.WORD,
+            height=12,
+            state=tk.DISABLED
+        )
+        self._mapReferenceText.pack(
+            fill=tk.BOTH,
+            expand=True,
+            padx=10,
+            pady=5
+        )
+
+        # Load the available works
+        self._mapWorks = {}
+        self._mapDocs = {}
+
+        records = dbAnnot.db.execute("SELECT id, abbreviation FROM works")
+
+        for workId, workName in records.fetchall():
+            self._mapWorks[workName] = workId
+
+        for workName in sorted(self._mapWorks, key=str.casefold):
+            self._mapWorksList.insert(tk.END, workName)
+
+
         # Create the interactive map
         self._map = tkintermapview.TkinterMapView(
-            self._mapTab,
+            self._mapFrame,
             corner_radius=0
         )
         self._map.pack(fill=tk.BOTH, expand=True)
@@ -494,29 +642,127 @@ class UI(object):
         # Update map when changing tabs
         self._tabs.bind("<<NotebookTabChanged>>", self.onMapTabChanged)
 
+    
+    def selectMapWork(self, event):
+
+        # Clear the previous documents and map markers
+        self._mapDocsList.delete(0, tk.END)
+        self._mapDocs = {}
+        self._map.delete_all_marker()
+
+        # Check if a work is selected
+        if len(self._mapWorksList.curselection()) == 0:
+            return
+
+        # Get the selected work
+        index = self._mapWorksList.curselection()[0]
+        workName = self._mapWorksList.get(index)
+        workId = self._mapWorks[workName]
+
+        # Get the documents belonging to this work
+        sql = "SELECT id, title, date FROM docs WHERE id_work = ?"
+        records = dbAnnot.db.execute(sql, (workId,))
+
+        
+        documents = records.fetchall()
+
+        # Sort documents by date using the existing HisTeNa function
+        documents.sort(
+            key=lambda doc: compareByDate(
+                (doc[2] if doc[2] else "undated") + "_id_" + str(doc[0])
+            )
+        )
+
+        # Add documents to the list
+        index = 1
+
+        for docId, title, date in documents:
+
+            if not date:
+                date = "undated"
+
+            docName = str(index) + ": " + str(date)
+
+            self._mapDocs[docName] = docId
+            self._mapDocsList.insert(tk.END, docName)
+
+            index += 1
+
+    
+    def selectMapDoc(self, event):
+
+        # Check if a document is selected
+        if len(self._mapDocsList.curselection()) == 0:
+            return
+
+        # Update the map for the selected document
+        self.updateMapLocations()
+
+
     def onMapTabChanged(self, event):
 
         # Update locations only when the Map tab is selected
         if self._tabs.select() == str(self._mapTab):
             self.updateMapLocations()
 
+    
+    def createMapMarkerIcon(self, count):
+
+        # Choose the circle size
+        if count == 1:
+            size = 28
+        elif count < 5:
+            size = 36
+        elif count < 10:
+            size = 44
+        else:
+            size = 52
+
+        # Create a transparent image
+        image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+
+        # Draw the circle
+        draw.ellipse(
+            (2, 2, size - 3, size - 3),
+            fill="#C65B38",
+            outline="white",
+            width=3
+        )
+
+        # Draw the number in the center
+        font = ImageFont.load_default(size=16)
+        draw.text(
+            (size / 2, size / 2),
+            str(count),
+            fill="white",
+            font=font,
+            anchor="mm"
+        )
+
+        return ImageTk.PhotoImage(image)
+
+
     def updateMapLocations(self):
 
         # Remove previous markers
         self._map.delete_all_marker()
 
-        # Check if a document is selected
-        if len(self._docsList.curselection()) == 0:
+        
+        # Check if a document is selected in the Map tab
+        if len(self._mapDocsList.curselection()) == 0:
             return
 
         # Get the selected document ID
-        index = self._docsList.curselection()[0]
-        docName = self._docsList.get(index)
-        docId = self._docs[docName]
+        index = self._mapDocsList.curselection()[0]
+        docName = self._mapDocsList.get(index)
+        docId = self._mapDocs[docName]
 
-        # Get annotated locations for this document
+    
+        # Get annotated locations and their mention counts
         sql = """
-            SELECT DISTINCT locations.name, locations.lat, locations.long
+            SELECT locations.id, locations.name, locations.lat, locations.long,
+                   COUNT(annotations.id)
             FROM annotations
             JOIN annotationLocation
                 ON annotations.id = annotationLocation.id_annotation
@@ -524,21 +770,148 @@ class UI(object):
                 ON annotationLocation.id_location = locations.id
             WHERE annotations.id_doc = ?
               AND annotations.type = 'location'
+            GROUP BY locations.id
         """
+
 
         records = dbAnnot.db.execute(sql, (docId,))
 
-        # Add a marker for each location
-        for name, lat, lon in records.fetchall():
+        # Store coordinates to adjust the map later
+        coordinates = []
 
+        # Keep references to marker images
+        self._mapMarkerIcons = []
+
+        # Store the location linked to each marker
+        self._mapMarkerLocations = {}
+
+        # Add a numbered circle for each location
+        for locationId, name, lat, lon, count in records.fetchall():
             if lat is None or lon is None:
                 continue
 
-            self._map.set_marker(
+             # Save this locations coordinates
+            coordinates.append((float(lat), float(lon)))   
+
+            icon = self.createMapMarkerIcon(count)
+            self._mapMarkerIcons.append(icon)
+
+
+            # Create a clickable marker
+            marker = self._map.set_marker(
                 float(lat),
                 float(lon),
-                text=name
+                text="",
+                icon=icon,
+                icon_anchor="center",
+                command=self.clickMapMarker
             )
+
+            # Remember which location belongs to this marker
+            self._mapMarkerLocations[marker] = locationId
+            
+        # Fit the map to show all locations
+        if len(coordinates) > 0:
+
+            latitudes = [point[0] for point in coordinates]
+            longitudes = [point[1] for point in coordinates]
+
+            north = max(latitudes)
+            south = min(latitudes)
+            west = min(longitudes)
+            east = max(longitudes)
+
+            # Add a small margin around the locations
+            latMargin = max((north - south) * 0.1, 0.03)
+            lonMargin = max((east - west) * 0.1, 0.03)
+
+            self._map.fit_bounding_box(
+                (north + latMargin, west - lonMargin),
+                (south - latMargin, east + lonMargin)
+            )
+
+    def clickMapMarker(self, marker):
+
+        # Get the location linked to this marker
+        locationId = self._mapMarkerLocations[marker]
+
+        # Show the original references
+        self.showMapReferences(locationId)
+
+
+
+    def showMapReferences(self, locationId):
+
+        # Get the selected document
+        if len(self._mapDocsList.curselection()) == 0:
+            return
+
+        index = self._mapDocsList.curselection()[0]
+        docName = self._mapDocsList.get(index)
+        docId = self._mapDocs[docName]
+
+        # Get the selected location name
+        sql = "SELECT name FROM locations WHERE id = ?"
+        records = dbAnnot.db.execute(sql, (locationId,))
+        locationName = records.fetchone()[0]
+
+        # Find all annotations of this location in the document
+        sql = """
+            SELECT annotations.begin, annotations.end, docs.text
+            FROM annotations
+            JOIN annotationLocation
+                ON annotations.id = annotationLocation.id_annotation
+            JOIN docs
+                ON annotations.id_doc = docs.id
+            WHERE annotations.id_doc = ?
+              AND annotationLocation.id_location = ?
+              AND annotations.type = 'location'
+        """
+
+        records = dbAnnot.db.execute(sql, (docId, locationId))
+        annotations = records.fetchall()
+
+        # Clear the previous references
+        self._mapReferenceText.configure(state=tk.NORMAL)
+        self._mapReferenceText.delete("1.0", tk.END)
+
+        # Show the location name and mention count
+        self._mapReferenceText.insert(
+            tk.END,
+            locationName + "\n"
+            + str(len(annotations)) + " mentions\n\n")
+
+        for i, (begin, end, docText) in enumerate(annotations):
+
+            # Convert Tkinter text positions into character positions
+            lines = docText.splitlines(keepends=True)
+
+            beginLine, beginChar = begin.split(".")
+            endLine, endChar = end.split(".")
+
+            start = sum(len(line) for line in lines[:int(beginLine) - 1])
+            start += int(beginChar)
+
+            finish = sum(len(line) for line in lines[:int(endLine) - 1])
+            finish += int(endChar)
+
+            # Extract some context around the annotation
+            contextStart = max(0, start - 80)
+            contextEnd = min(len(docText), finish + 80)
+
+            context = docText[contextStart:contextEnd]
+            context = context.replace("\n", " ")
+
+            # Display the original passage
+            self._mapReferenceText.insert(
+                tk.END,
+                "Mention " + str(i + 1) + "\n"
+                + "..." + context + "...\n\n"
+            )
+
+        # Make the text read-only
+        self._mapReferenceText.configure(state=tk.DISABLED)
+
     
     def createDocsTab(self):
         self._docsTab = ttk.Frame(self._tabs)
@@ -559,20 +932,20 @@ class UI(object):
 
         # set scroll bar to list box for when entries exceed size of list box
         self._docsScroll = tk.Scrollbar(self._docsTab, orient = tk.VERTICAL)
-        self._docsScroll.config(command = self._docsList.yview)
+        self._docsScroll.configure(command = self._docsList.yview)
         self._docsScroll.pack(side = tk.LEFT, fill = tk.Y)
-        self._docsList.config(yscroll= self._docsScroll.set)     
+        self._docsList.configure(yscroll= self._docsScroll.set)     
         
     def selectType(self, text, v):
         self._typeSelected = text
 
     def changeFontSize(self, amount):
         self.fontSize = max(8, min(30, self.fontSize + amount))
-        self._text.config(font=("arial", self.fontSize))
+        self._text.configure(font=("arial", self.fontSize))
 
         # Update the font size of annotations
         for tag in ["keyword", "location", "person"]:
-            self._text.tag_config(tag, font=("arial", self.fontSize, "bold"))
+            self._text.tag_config(tag, font=("arial", self.fontSize))
 
 
     def getKeywordTooltip(self, idAnnotation):
@@ -664,72 +1037,171 @@ class UI(object):
         citeFrame = tk.Frame(self._docsTab)
         citeFrame.pack(fill=tk.BOTH, expand=True)
 
-        frame = tk.Frame(citeFrame)
-        frame.pack(fill=tk.X, pady=1)
+        # Title row
+        frame = ctk.CTkFrame(citeFrame, fg_color="transparent")
+        frame.pack(fill=tk.X, padx=10, pady=(10, 5))
 
-        label = tk.Label(frame, text="Title: ", width=10)
-        label.pack(side=tk.LEFT, padx=1)
+        # Document title
+        label = ctk.CTkLabel(
+            frame,
+            text="Title:",
+            width=90
+        )
+        label.pack(side=tk.LEFT, padx=5)
+
         self._titleInfo = tk.StringVar()
         self._titleInfo.set("-")
-        entry = tk.Entry(frame, textvariable=self._titleInfo)
-        entry.pack(side=tk.LEFT, fill=tk.X, padx=1, expand=True)
-        entry.config(state="readonly")
+
+        entry = ctk.CTkEntry(
+            frame,
+            textvariable=self._titleInfo,
+            height=32,
+            corner_radius=6
+        )
+        entry.pack(side=tk.LEFT, fill=tk.X, padx=5, expand=True)
+        entry.configure(state="readonly")
     
-        frame = tk.Frame(citeFrame)
-        frame.pack(fill=tk.X)
+        # Document metadata row
+        frame = ctk.CTkFrame(citeFrame, fg_color="transparent")
+        frame.pack(fill=tk.X, padx=10, pady=5)
        
-        label = tk.Label(frame, text="Reference: ", width=10)
-        label.pack(side=tk.LEFT, padx=1, pady=1)
+        # Document reference
+        label = ctk.CTkLabel(
+            frame,
+            text="Reference:",
+            width=90
+        )
+        label.pack(side=tk.LEFT, padx=5)
+
         self._refInfo = tk.StringVar()
         self._refInfo.set("-")
-        entry = tk.Entry(frame, textvariable=self._refInfo)
-        entry.pack(side=tk.LEFT, fill=tk.X, padx=1, expand=True)
-        entry.config(state="readonly")
 
-        label = tk.Label(frame, text="Date: ", width=10)
-        label.pack(side=tk.LEFT, padx=1, pady=5)
+        entry = ctk.CTkEntry(
+            frame,
+            textvariable=self._refInfo,
+            height=32,
+            corner_radius=6
+        )
+        entry.pack(side=tk.LEFT, fill=tk.X, padx=5, expand=True)
+        entry.configure(state="readonly")
+
+        # Document date
+        label = ctk.CTkLabel(frame, text="Date:", width=55)
+        label.pack(side=tk.LEFT, padx=5)
+
         self._dateInfo = tk.StringVar()
         self._dateInfo.set("-")
-        entry = tk.Entry(frame, textvariable=self._dateInfo)
-        entry.pack(side=tk.LEFT, fill=tk.X, padx=1, expand=True)
-        entry.config(state="readonly")
 
-        label = tk.Label(frame, text="Author: ", width=10)
-        label.pack(side=tk.LEFT, padx=1, pady=5)
+        entry = ctk.CTkEntry(
+            frame,
+            textvariable=self._dateInfo,
+            height=32,
+            corner_radius=6
+        )
+        entry.pack(side=tk.LEFT, fill=tk.X, padx=5, expand=True)
+        entry.configure(state="readonly")
+
+        # Document author
+        label = ctk.CTkLabel(frame, text="Author:", width=65)
+        label.pack(side=tk.LEFT, padx=5)
+
         self._authorInfo = tk.StringVar()
         self._authorInfo.set("-")
-        entry = tk.Entry(frame, textvariable=self._authorInfo)
-        entry.pack(side=tk.LEFT, fill=tk.X, padx=1, expand=True)
-        entry.config(state="readonly")
 
-        label = tk.Label(frame, text="Location: ", width=10)
-        label.pack(side=tk.LEFT, padx=1, pady=5)
+        entry = ctk.CTkEntry(
+            frame,
+            textvariable=self._authorInfo,
+            height=32,
+            corner_radius=6
+        )
+        entry.pack(side=tk.LEFT, fill=tk.X, padx=5, expand=True)
+        entry.configure(state="readonly")
+
+        # Document location
+        label = ctk.CTkLabel(frame, text="Location:", width=70)
+        label.pack(side=tk.LEFT, padx=5)
+
         self._locationInfo = tk.StringVar()
         self._locationInfo.set("-")
-        entry = tk.Entry(frame, textvariable=self._locationInfo)
-        entry.pack(side=tk.LEFT, fill=tk.X, padx=1, expand=True)
-        entry.config(state="readonly")
 
-        textFrame = tk.Frame(citeFrame)
-        textFrame.pack(fill=tk.BOTH, expand=True)
+        entry = ctk.CTkEntry(
+            frame,
+            textvariable=self._locationInfo,
+            height=32,
+            corner_radius=6
+        )
+        entry.pack(side=tk.LEFT, fill=tk.X, padx=5, expand=True)
+        entry.configure(state="readonly")
+
+        # Main document editor container
+        textFrame = ctk.CTkFrame(
+            citeFrame,
+            corner_radius=8
+        )
+        textFrame.pack(
+            fill=tk.BOTH,
+            expand=True,
+            padx=10,
+            pady=10
+        )
         textFrame.pack_propagate(False)
 
         # Font size controls
-        zoomFrame = tk.Frame(textFrame)
-        zoomFrame.pack(fill=tk.X)
+        zoomFrame = ctk.CTkFrame(textFrame, fg_color="transparent")
+        zoomFrame.pack(fill=tk.X, padx=10, pady=5)
 
-        plusButton = tk.Button(zoomFrame, text="+", command=lambda: self.changeFontSize(1))
+        plusButton = ctk.CTkButton(
+            zoomFrame,
+            text="+",
+            command=lambda: self.changeFontSize(1),
+            width=34,
+            height=30,
+            corner_radius=6,
+            fg_color="#426B94"
+        )
         plusButton.pack(side=tk.RIGHT, padx=5)
 
-        minusButton = tk.Button(zoomFrame, text="-", command=lambda: self.changeFontSize(-1))
+        minusButton = ctk.CTkButton(
+            zoomFrame,
+            text="−",
+            command=lambda: self.changeFontSize(-1),
+            width=34,
+            height=30,
+            corner_radius=6,
+            fg_color="#426B94"
+        )
         minusButton.pack(side=tk.RIGHT)
 
-        self.fontSize = 12
-        self._text = tk.Text(textFrame, font=("arial", self.fontSize))
+        self.fontSize = 14
+        # Choose colors based on the appearance mode
+        if ctk.get_appearance_mode() == "Dark":
+            self.textBackground = "#202329"
+            textColor = "#E5E7EB"
+        else:
+            self.textBackground = "#FFFFFF"
+            textColor = "#202329"
+
+        # Main document editor
+        self._text = tk.Text(
+            textFrame,
+            font=("Arial", self.fontSize),
+            bg=self.textBackground,
+            fg=textColor,
+            insertbackground=textColor,
+            selectbackground="#B2D4F7",
+            selectforeground="#202329",
+            borderwidth=0,
+            highlightthickness=0,
+            padx=15,
+            pady=15,
+            spacing1=5,
+            spacing2=3,
+            spacing3=5
+        )
         self._text.pack(fill=tk.BOTH, expand=True)
         self._text.bind("<ButtonRelease-1>", self.mouseUp)
-        self._text.config(wrap=tk.WORD)
-        self._text.config(state=tk.DISABLED)
+        self._text.configure(wrap=tk.WORD)
+        self._text.configure(state=tk.DISABLED)
         tooltipText = ToolTip(self._text)
         tooltipText.follow = True 
         tooltipText.delay = 0.1
@@ -740,28 +1212,63 @@ class UI(object):
         citedTextFrame = tk.Frame(citeFrame)
         citedTextFrame.pack(fill=tk.X, pady=5)
 
-        self._citedText = tk.Text(citedTextFrame, font=("arial","12","italic"), height=10)
+        self._citedText = tk.Text(citedTextFrame, font=("arial","14","italic"), height=10)
         self._citedText.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        # options for the new annotation
-        options = tk.Frame(citeFrame, relief=tk.RAISED, borderwidth=1)
-        options.pack(side=tk.RIGHT, fill=tk.Y)
-    
-        # type of annotation
-        annotTypes = [("keyword", 2, "#A8DDB5"),("location", 1, "#FFE28A"),("person", 3, "#F17A7A")]
+        # Annotation controls
+        options = ctk.CTkFrame(citeFrame, corner_radius=8)
+        options.pack(side=tk.RIGHT, padx=10, pady=5)
+            
+        # Annotation types
+        annotTypes = [
+            ("keyword", 2, "#A8DDB5"),
+            ("location", 1, "#FFE28A"),
+            ("person", 3, "#F17A7A")
+        ]
 
         varType = tk.IntVar()
-        # first selection before any click
         varType.set(annotTypes[0][1])
         self._typeSelected = annotTypes[0][0]
 
-        for name, idName,color in annotTypes:
-            tk.Radiobutton(options, text=name, bg=color, fg="black", activeforeground="black", variable=varType, value=idName, command=lambda t=name, v=varType: self.selectType(t, v)).pack(side=tk.LEFT)
-            
-        # ok button
-        self._annotate = tk.Button(options, text ="annotate",command=self.addAnnotation)
-        self._annotate.pack(side=tk.RIGHT, padx=5, pady=5)
-        self._annotate.config(state=tk.DISABLED)
+        for name, idName, color in annotTypes:
+
+            # Colored background for each annotation type
+            colorFrame = ctk.CTkFrame(
+                options,
+                fg_color=color,
+                corner_radius=6
+            )
+            colorFrame.pack(side=tk.LEFT, padx=2, pady=5)
+
+            # Radio button inside the colored legend
+            radio = ctk.CTkRadioButton(
+                colorFrame,
+                text=name,
+                variable=varType,
+                value=idName,
+                command=lambda t=name, v=varType: self.selectType(t, v),
+                radiobutton_width=16,
+                radiobutton_height=16,
+                fg_color="#426B94",
+                hover_color="#345779",
+                text_color="#202329",
+                font=("Arial", 12)
+            )
+            radio.pack(padx=10, pady=7)
+                        
+        # Annotate button
+        self._annotate = ctk.CTkButton(
+            options,
+            text="Annotate",
+            command=self.addAnnotation,
+            width=100,
+            height=32,
+            corner_radius=6,
+            fg_color="#426B94",
+            hover_color="#345779"
+        )
+        self._annotate.pack(side=tk.RIGHT, padx=10, pady=5)
+        self._annotate.configure(state=tk.DISABLED)
 
     def newWork(self):
         addWork = NewWork(self._window)
@@ -807,7 +1314,7 @@ class UI(object):
         self._seriesCombo = ttk.Combobox(frame)
         self.updateWorkEntries()
         self._seriesCombo.pack(side=tk.LEFT, padx=5)   
-        self._seriesCombo.config(state="readonly")
+        self._seriesCombo.configure(state="readonly")
    
         addButton = tk.Button(frame, text ="new", command=self.newWork)
         addButton.pack(side=tk.LEFT, padx=1, pady=5)
@@ -836,7 +1343,7 @@ class UI(object):
         self._author.set("")
         entry  = tk.Entry(frame, textvariable=self._author, width=20)
         entry.pack(side=tk.LEFT, padx=5, pady=5)
-        entry.config(state="readonly")
+        entry.configure(state="readonly")
   
         addButton = tk.Button(frame, text ="add", command=self.addAuthorToDoc)
         addButton.pack(side=tk.LEFT, padx=1, pady=5)
@@ -848,7 +1355,7 @@ class UI(object):
         self._location.set("")
         entry  = tk.Entry(frame, textvariable=self._location, width=20)
         entry.pack(side=tk.LEFT, padx=5, pady=5)   
-        entry.config(state="readonly")
+        entry.configure(state="readonly")
     
         addButton = tk.Button(frame, text ="add", command=self.addLocationToDoc)
         addButton.pack(side=tk.LEFT, padx=1, pady=5)
@@ -858,7 +1365,7 @@ class UI(object):
     
         self._docText = tk.Text(frame, font=("arial","12"))
         self._docText.pack(fill=tk.BOTH, expand=True, padx=20, pady=5)
-        self._docText.config(wrap=tk.WORD)
+        self._docText.configure(wrap=tk.WORD)
         
         frame = tk.Frame(self._worksTab)
         frame.pack(fill=tk.X)

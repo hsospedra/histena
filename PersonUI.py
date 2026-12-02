@@ -2,13 +2,19 @@
 
 import tkinter as tk
 import sqlite3 as sq 
+import customtkinter as ctk
+
 
 from tkinter import ttk
 
 import dbAnnot
 from dbAnnot import *
 
-class PersonAnnotation(tk.Toplevel):
+# Configure the application appearance
+ctk.set_appearance_mode("system")
+ctk.set_default_color_theme("blue")
+
+class PersonAnnotation(ctk.CTkToplevel):
 
     # signal to main window that it needs to update citations
     signalAdd = None
@@ -18,59 +24,97 @@ class PersonAnnotation(tk.Toplevel):
 
     def __init__(self, parent, quote):
         super().__init__(parent)
-        self.geometry("850x750+300+150")
+        self.geometry("1000x800+200+100")
+        # Minimum window size
+        self.minsize(950, 650)
         self.title("select person")
 
-        # Main container for the two panels
-        mainFrame = tk.Frame(self)
-        mainFrame.pack(fill=tk.BOTH, expand=True)
+        # Main container
+        mainFrame = ctk.CTkFrame(self, fg_color="transparent")
+        mainFrame.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
 
-        # Left panel: search and person list
-        leftFrame = tk.Frame(mainFrame)
-        leftFrame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # Left panel
+        leftFrame = ctk.CTkFrame(mainFrame, corner_radius=10)
+        leftFrame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
 
-        # Right panel: person details and editing
-        rightFrame = tk.Frame(mainFrame)
+        # Right panel
+        rightFrame = ctk.CTkFrame(mainFrame, corner_radius=10)
         rightFrame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        frame1 = tk.Frame(leftFrame, padx=5, pady=5, relief=tk.RAISED, borderwidth=1)
+        # Search panel
+        frame1 = ctk.CTkFrame(leftFrame, corner_radius=8)        
         frame1.pack(fill=tk.X)
         lbl1 = tk.Label(frame1, text="Search", width=6)
         lbl1.pack(side=tk.LEFT, padx=5, pady=5)
     
         self._search= tk.StringVar()
         self._search.trace_add("write", self.filterList)
-        self._searchEntry = tk.Entry(frame1, textvariable=self._search)
+        self._searchEntry = ctk.CTkEntry(frame1, textvariable=self._search)
         self._searchEntry.pack(fill=tk.X, padx=5, side=tk.LEFT, expand=True)
-        self._addButton = tk.Button(frame1, text="add new", command=self.addNew)
+        self._addButton = ctk.CTkButton(frame1, text="add new", command=self.addNew)
         self._addButton.pack(side=tk.RIGHT, padx=5, pady=5)
  
-        frame2 = tk.Frame(leftFrame, padx=5, pady=5, borderwidth=1, relief=tk.RAISED)
-        frame2.pack(fill=tk.BOTH, expand=True)
-        lbl2 = tk.Label(frame2, text="Entries", width=6)
-        lbl2.pack(side=tk.LEFT, anchor=tk.N, padx=5, pady=5)
-        self._entries = tk.Listbox(frame2, exportselection=False, selectmode=tk.SINGLE, width = 20, font=("arial", 12))
+        # Person list panel
+        frame2 = ctk.CTkFrame(leftFrame, corner_radius=8)
+        frame2.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        # Person list title
+        lbl2 = ctk.CTkLabel(
+            frame2,
+            text="Persons",
+            font=("Arial", 15, "bold"))
+        lbl2.pack(anchor=tk.W, padx=12, pady=(10, 5))
+
+        # Person list
+        self._entries = tk.Listbox(
+            frame2,
+            exportselection=False,
+            selectmode=tk.SINGLE,
+            font=("Arial", 13),
+            borderwidth=0,
+            highlightthickness=0,
+            activestyle="none",
+            selectbackground="#426B94",
+            selectforeground="#FFFFFF"
+)
         self._entries.pack(fill = tk.BOTH, expand=True)
         self._entries.bind('<<ListboxSelect>>',self.select)
 
         # Person details panel
-        detailsFrame = tk.Frame(rightFrame, padx=10, pady=10)
-        detailsFrame.pack(fill=tk.BOTH, expand=True)
+        detailsFrame = ctk.CTkFrame(rightFrame, fg_color="transparent")
+        detailsFrame.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
 
         # Person name
-        nameLabel = tk.Label(detailsFrame, text="Name")
+        nameLabel = ctk.CTkLabel(
+            detailsFrame,
+            text="Name",
+            font=("Arial", 13, "bold"))
         nameLabel.pack(anchor=tk.W)
 
         self._personName = tk.StringVar()
-        self._nameEntry = tk.Entry(detailsFrame, textvariable=self._personName)
+        self._nameEntry = ctk.CTkEntry(
+            detailsFrame,
+            textvariable=self._personName,
+            height=34,
+            corner_radius=6
+        )
         self._nameEntry.pack(fill=tk.X, pady=5)
-        self._nameEntry.config(state=tk.DISABLED)
+        self._nameEntry.configure(state=tk.DISABLED)
 
         # Names and references found in the corpus
         referencesLabel = tk.Label(detailsFrame, text="Names & references")
         referencesLabel.pack(anchor=tk.W)
 
-        self._referencesList = tk.Listbox(detailsFrame, height=5)
+        self._referencesList = tk.Listbox(
+            detailsFrame,
+            height=5,
+            font=("Arial", 13),
+            borderwidth=0,
+            highlightthickness=0,
+            activestyle="none",
+            selectbackground="#426B94",
+            selectforeground="#FFFFFF"
+        )
         self._referencesList.pack(fill=tk.X, pady=5)
 
         # Show occurrences when a reference is selected
@@ -84,7 +128,16 @@ class PersonAnnotation(tk.Toplevel):
         contextLabel.pack(anchor=tk.W)
 
         # List of occurrences for the selected reference
-        self._occurrencesList = tk.Listbox(detailsFrame, height=3)
+        self._occurrencesList = tk.Listbox(
+            detailsFrame,
+            height=3,
+            font=("Arial", 13),
+            borderwidth=0,
+            highlightthickness=0,
+            activestyle="none",
+            selectbackground="#426B94",
+            selectforeground="#FFFFFF"
+        )
         self._occurrencesList.pack(fill=tk.X, pady=5)
 
         # Show context when an occurrence is selected
@@ -94,43 +147,93 @@ class PersonAnnotation(tk.Toplevel):
         )
 
         # Text surrounding the original annotation
-        self._contextText = tk.Text(detailsFrame, height=5, wrap=tk.WORD)
+        # Original annotation context
+        self._contextText = tk.Text(
+            detailsFrame,
+            height=5,
+            wrap=tk.WORD,
+            font=("Arial", 13),
+            borderwidth=0,
+            highlightthickness=0,
+            padx=10,
+            pady=10
+        )
         self._contextText.pack(fill=tk.X, pady=5)
-        self._contextText.config(state=tk.DISABLED)
+        self._contextText.configure(state=tk.DISABLED)
 
         # Button to open the full document
-        self._openButton = tk.Button(
+        self._openButton = ctk.CTkButton(
             detailsFrame,
             text="Open document",
-            command=self.openDocument)
+            command=self.openDocument,
+            width=130,
+            height=32,
+            corner_radius=6,
+            fg_color="#426B94"
+        )
         self._openButton.pack(anchor=tk.E, pady=5)
-        self._openButton.config(state=tk.DISABLED)
+        self._openButton.configure(state=tk.DISABLED)
 
         # Person information
         infoLabel = tk.Label(detailsFrame, text="Info")
         infoLabel.pack(anchor=tk.W)
 
-        self._personInfo = tk.Text(detailsFrame, height=10, wrap=tk.WORD)
-        self._personInfo.pack(fill=tk.BOTH, expand=True, pady=5)
-        self._personInfo.config(state=tk.DISABLED)
-
-        # Edit button
-        self._editButton = tk.Button(detailsFrame, text="Edit", command=self.editPerson)
-        self._editButton.pack(anchor=tk.E, pady=5)
-        self._editButton.config(state=tk.DISABLED)
-
-        # Save person changes
-        self._saveButton = tk.Button(detailsFrame, text="Save", command=self.savePerson)
-        self._saveButton.pack(anchor=tk.E, pady=5)
-        self._saveButton.config(state=tk.DISABLED)
-
-        # Cancel editing without saving changes
-        self._cancelEditButton = tk.Button(
+        # Person information
+        self._personInfo = tk.Text(
             detailsFrame,
+            height=10,
+            wrap=tk.WORD,
+            font=("Arial", 13),
+            borderwidth=0,
+            highlightthickness=0,
+            padx=10,
+            pady=10)    
+            
+        self._personInfo.pack(fill=tk.BOTH, expand=True, pady=5)
+        self._personInfo.configure(state=tk.DISABLED)
+
+        # Bottom action bar
+        buttonFrame = ctk.CTkFrame(detailsFrame, fg_color="transparent")
+        buttonFrame.pack(fill=tk.X, pady=(10, 0))
+
+       # Edit button
+        self._editButton = ctk.CTkButton(
+            buttonFrame,
+            text="Edit",
+            command=self.editPerson,
+            width=90,
+            height=32,
+            fg_color="#426B94"
+        )
+        self._editButton.pack(side=tk.RIGHT, padx=5)
+        self._editButton.configure(state=tk.DISABLED)
+
+        # Save button
+        self._saveButton = ctk.CTkButton(
+            buttonFrame,
+            text="Save",
+            command=self.savePerson,
+            width=90,
+            height=32,
+            fg_color="#426B94"
+        )
+        self._saveButton.pack(side=tk.RIGHT, padx=5)
+        self._saveButton.configure(state=tk.DISABLED)
+
+        # Cancel editing button
+        self._cancelEditButton = ctk.CTkButton(
+            buttonFrame,
             text="Cancel editing",
-            command=self.cancelEdit)
-        self._cancelEditButton.pack(anchor=tk.E, pady=5)
-        self._cancelEditButton.config(state=tk.DISABLED)
+            command=self.cancelEdit,
+            width=110,
+            height=32,
+            fg_color="transparent",
+            border_width=1,
+            border_color=("#C7CDD5", "#555E68"),
+            text_color=("gray20", "gray90")
+        )
+        self._cancelEditButton.pack(side=tk.RIGHT, padx=5)
+        self._cancelEditButton.configure(state=tk.DISABLED)
 
         self._editing = False
         self._newPerson = False
@@ -144,7 +247,7 @@ class PersonAnnotation(tk.Toplevel):
         # change for okButton
         self._ok = tk.Button(frame3, text ="ok",command=self.ok)
         self._ok.pack(side=tk.RIGHT)
-        self._ok.config(state=tk.DISABLED)
+        self._ok.configure(state=tk.DISABLED)
 
         self._search.set(quote)
 
@@ -155,12 +258,12 @@ class PersonAnnotation(tk.Toplevel):
         self._newPerson = False
 
         # Lock the fields
-        self._nameEntry.config(state=tk.DISABLED)
-        self._personInfo.config(state=tk.DISABLED)
+        self._nameEntry.configure(state=tk.DISABLED)
+        self._personInfo.configure(state=tk.DISABLED)
 
         # Update buttons
-        self._saveButton.config(state=tk.DISABLED)
-        self._cancelEditButton.config(state=tk.DISABLED)
+        self._saveButton.configure(state=tk.DISABLED)
+        self._cancelEditButton.configure(state=tk.DISABLED)
 
         # Restore the selected person's information
         if self._selectedPersonId is not None:
@@ -174,16 +277,16 @@ class PersonAnnotation(tk.Toplevel):
             if person is not None:
                 self._personName.set(person[1])
 
-                self._personInfo.config(state=tk.NORMAL)
+                self._personInfo.configure(state=tk.NORMAL)
                 self._personInfo.delete("1.0", tk.END)
 
                 if person[2] is not None:
                     self._personInfo.insert("1.0", person[2])
 
-                self._personInfo.config(state=tk.DISABLED)
+                self._personInfo.configure(state=tk.DISABLED)
 
-                self._editButton.config(state=tk.NORMAL)
-                self._ok.config(state=tk.NORMAL)
+                self._editButton.configure(state=tk.NORMAL)
+                self._ok.configure(state=tk.NORMAL)
 
         else:
             # Clear fields if a new person was being created
@@ -192,46 +295,46 @@ class PersonAnnotation(tk.Toplevel):
             # Clear the previous person selection
             self._entries.selection_clear(0, tk.END)
 
-            self._personInfo.config(state=tk.NORMAL)
+            self._personInfo.configure(state=tk.NORMAL)
             self._personInfo.delete("1.0", tk.END)
-            self._personInfo.config(state=tk.DISABLED)
+            self._personInfo.configure(state=tk.DISABLED)
 
-            self._editButton.config(state=tk.DISABLED)
-            self._ok.config(state=tk.DISABLED)
+            self._editButton.configure(state=tk.DISABLED)
+            self._ok.configure(state=tk.DISABLED)
 
         # Enable the person list again
-        self._entries.config(state=tk.NORMAL)
+        self._entries.configure(state=tk.NORMAL)
 
         # Enable search again
-        self._searchEntry.config(state=tk.NORMAL)
+        self._searchEntry.configure(state=tk.NORMAL)
 
         # Enable Add New again
-        self._addButton.config(state=tk.NORMAL)
+        self._addButton.configure(state=tk.NORMAL)
 
     def editPerson(self):
         self._editing = True
         self._newPerson = False
 
         # Enable editing
-        self._personInfo.config(state=tk.NORMAL)
-        self._saveButton.config(state=tk.NORMAL)
+        self._personInfo.configure(state=tk.NORMAL)
+        self._saveButton.configure(state=tk.NORMAL)
 
         # Enable cancelling the current edit
-        self._cancelEditButton.config(state=tk.NORMAL)
-        self._editButton.config(state=tk.DISABLED)
+        self._cancelEditButton.configure(state=tk.NORMAL)
+        self._editButton.configure(state=tk.DISABLED)
 
         # Disable search while editing
-        self._searchEntry.config(state=tk.DISABLED)
+        self._searchEntry.configure(state=tk.DISABLED)
 
         # Prevent changing person while editing
-        self._entries.config(state=tk.DISABLED)
-        self._ok.config(state=tk.DISABLED)
+        self._entries.configure(state=tk.DISABLED)
+        self._ok.configure(state=tk.DISABLED)
 
         # Disable Add New while creating a person
-        self._addButton.config(state=tk.DISABLED)
+        self._addButton.configure(state=tk.DISABLED)
 
         # Disable Add New while editing
-        self._addButton.config(state=tk.DISABLED)
+        self._addButton.configure(state=tk.DISABLED)
 
     def addNew(self):
         self._editing = True
@@ -239,25 +342,25 @@ class PersonAnnotation(tk.Toplevel):
         self._selectedPersonId = None
 
         # Enable the fields
-        self._nameEntry.config(state=tk.NORMAL)
-        self._personInfo.config(state=tk.NORMAL)
+        self._nameEntry.configure(state=tk.NORMAL)
+        self._personInfo.configure(state=tk.NORMAL)
 
         # Prepare empty fields for a new person
         self._personName.set(self._search.get())
         self._personInfo.delete("1.0", tk.END)
 
-        self._saveButton.config(state=tk.NORMAL)
+        self._saveButton.configure(state=tk.NORMAL)
 
         # Enable cancelling the current edit
-        self._cancelEditButton.config(state=tk.NORMAL)
-        self._editButton.config(state=tk.DISABLED)
-        self._ok.config(state=tk.DISABLED)
+        self._cancelEditButton.configure(state=tk.NORMAL)
+        self._editButton.configure(state=tk.DISABLED)
+        self._ok.configure(state=tk.DISABLED)
 
         # Disable search while creating a person
-        self._searchEntry.config(state=tk.DISABLED)
+        self._searchEntry.configure(state=tk.DISABLED)
 
         # Prevent selecting another person
-        self._entries.config(state=tk.DISABLED)
+        self._entries.configure(state=tk.DISABLED)
         self._entries.selection_clear(0, tk.END)
 
     def savePerson(self):
@@ -284,7 +387,7 @@ class PersonAnnotation(tk.Toplevel):
             dbAnnot.db.execute(sql, values)
 
         # Enable the person list again
-        self._entries.config(state=tk.NORMAL)
+        self._entries.configure(state=tk.NORMAL)
 
         dbAnnot.conn.commit()
 
@@ -292,19 +395,19 @@ class PersonAnnotation(tk.Toplevel):
         self._newPerson = False
 
         # Lock the fields again
-        self._nameEntry.config(state=tk.DISABLED)
-        self._personInfo.config(state=tk.DISABLED)
+        self._nameEntry.configure(state=tk.DISABLED)
+        self._personInfo.configure(state=tk.DISABLED)
 
         # Enable search again
-        self._searchEntry.config(state=tk.NORMAL)
+        self._searchEntry.configure(state=tk.NORMAL)
 
         # Enable Add New again
-        self._addButton.config(state=tk.NORMAL)
+        self._addButton.configure(state=tk.NORMAL)
 
         # Update buttons after saving
-        self._saveButton.config(state=tk.DISABLED)
-        self._cancelEditButton.config(state=tk.DISABLED)
-        self._editButton.config(state=tk.NORMAL)
+        self._saveButton.configure(state=tk.DISABLED)
+        self._cancelEditButton.configure(state=tk.DISABLED)
+        self._editButton.configure(state=tk.NORMAL)
 
         # Refresh the person list
         self._search.set("")
@@ -321,7 +424,7 @@ class PersonAnnotation(tk.Toplevel):
                 self._entries.see(i)
                 break
 
-        self._ok.config(state=tk.NORMAL)
+        self._ok.configure(state=tk.NORMAL)
 
     def added(self):
         self._search.set("")
@@ -383,26 +486,26 @@ class PersonAnnotation(tk.Toplevel):
         self._personName.set(person[1])
 
         # Display person information
-        self._personInfo.config(state=tk.NORMAL)
+        self._personInfo.configure(state=tk.NORMAL)
         self._personInfo.delete("1.0", tk.END)
 
         if person[2] is not None:
             self._personInfo.insert("1.0", person[2])
 
-        self._personInfo.config(state=tk.DISABLED)
+        self._personInfo.configure(state=tk.DISABLED)
 
         # Lock the name field
-        self._nameEntry.config(state=tk.DISABLED)
+        self._nameEntry.configure(state=tk.DISABLED)
 
         # Return to view mode
         self._editing = False
         self._newPerson = False
 
         # Update buttons
-        self._editButton.config(state=tk.NORMAL)
-        self._saveButton.config(state=tk.DISABLED)
-        self._cancelEditButton.config(state=tk.DISABLED)
-        self._ok.config(state=tk.NORMAL)
+        self._editButton.configure(state=tk.NORMAL)
+        self._saveButton.configure(state=tk.DISABLED)
+        self._cancelEditButton.configure(state=tk.DISABLED)
+        self._ok.configure(state=tk.NORMAL)
 
         # Show names and references linked to this person
         self.updateReferences(idPerson)
@@ -414,11 +517,11 @@ class PersonAnnotation(tk.Toplevel):
         self._occurrencesList.delete(0, tk.END)
 
         # Clear previous context
-        self._contextText.config(state=tk.NORMAL)
+        self._contextText.configure(state=tk.NORMAL)
         self._contextText.delete("1.0", tk.END)
-        self._contextText.config(state=tk.DISABLED)
+        self._contextText.configure(state=tk.DISABLED)
 
-        self._openButton.config(state=tk.DISABLED)
+        self._openButton.configure(state=tk.DISABLED)
 
         # Find all annotations linked to this person
         sql = """
@@ -496,11 +599,11 @@ class PersonAnnotation(tk.Toplevel):
         self._occurrencesList.delete(0, tk.END)
 
         # Clear the previous context
-        self._contextText.config(state=tk.NORMAL)
+        self._contextText.configure(state=tk.NORMAL)
         self._contextText.delete("1.0", tk.END)
-        self._contextText.config(state=tk.DISABLED)
+        self._contextText.configure(state=tk.DISABLED)
 
-        self._openButton.config(state=tk.DISABLED)
+        self._openButton.configure(state=tk.DISABLED)
 
         # Display each occurrence
         for i in range(len(self._selectedOccurrences)):
@@ -536,17 +639,25 @@ class PersonAnnotation(tk.Toplevel):
         lines = docText.split("\n")
         line = lines[int(beginLine) - 1]
 
-        # Extract some text before and after the annotation
+        # Extract context without cutting words
         start = max(0, int(beginChar) - 100)
         finish = min(len(line), int(endChar) + 100)
+
+        # Extend the beginning to the previous word boundary
+        while start > 0 and not line[start - 1].isspace():
+            start -= 1
+
+        # Extend the end to the next word boundary
+        while finish < len(line) and not line[finish].isspace():
+            finish += 1
 
         context = line[start:finish]
 
         # Display the original context
-        self._contextText.config(state=tk.NORMAL)
+        self._contextText.configure(state=tk.NORMAL)
         self._contextText.delete("1.0", tk.END)
         self._contextText.insert("1.0", context)
-        self._contextText.config(state=tk.DISABLED)
+        self._contextText.configure(state=tk.DISABLED)
 
         # Remember the document to open later
         self._selectedDocumentId = docId
@@ -554,7 +665,7 @@ class PersonAnnotation(tk.Toplevel):
         self._selectedEnd = end
 
         # Enable Open document
-        self._openButton.config(state=tk.NORMAL)
+        self._openButton.configure(state=tk.NORMAL)
 
     def openDocument(self):
 
@@ -628,7 +739,7 @@ class PersonInsertion(tk.Toplevel):
         cancelButton.pack(side=tk.RIGHT)
         self._okButton = tk.Button(frame3, text ="ok",command=self.ok)
         self._okButton.pack(side=tk.RIGHT)
-        self._okButton.config(state=tk.DISABLED)
+        self._okButton.configure(state=tk.DISABLED)
 
         # check state of ok button
         self.enableEntry(0,0,0)
@@ -647,8 +758,8 @@ class PersonInsertion(tk.Toplevel):
 
     def enableEntry(self, var, index, mode):
         if self._personName.get()=="":
-            self._okButton.config(state=tk.DISABLED)
+            self._okButton.configure(state=tk.DISABLED)
         else:
-            self._okButton.config(state=tk.NORMAL)
+            self._okButton.configure(state=tk.NORMAL)
 
 
