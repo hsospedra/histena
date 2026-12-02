@@ -374,7 +374,7 @@ class UI(object):
         self._citedText.delete("1.0", tk.END)
         self._annotate.configure(state=tk.DISABLED)
 
-    def getSelectedWords(self):       
+    def getSelectedWords(self):            
         ranges = self._text.tag_ranges(tk.SEL)
         if ranges==None or len(ranges)==0:
             return None
@@ -389,7 +389,13 @@ class UI(object):
             range0Str = str(ranges[0]) + " wordstart +1 chars"
         if not lastChar.isalnum():
             range1Str = str(ranges[1]) + " wordend -1 chars"
-               
+
+        # Exclude a trailing space without selecting the next word
+        lastSelectedChar = self._text.get(str(ranges[1]) + " -1 chars", ranges[1])
+
+        if lastSelectedChar.isspace():
+            range1Str = str(ranges[1]) + " -1 chars"
+
         range0 = self._text.index(range0Str)
         range1 = self._text.index(range1Str)
         adjustedRanges = (range0, range1)
@@ -1199,9 +1205,12 @@ class UI(object):
             spacing3=5
         )
         self._text.pack(fill=tk.BOTH, expand=True)
-        self._text.bind("<ButtonRelease-1>", self.mouseUp)
         self._text.configure(wrap=tk.WORD)
         self._text.configure(state=tk.DISABLED)
+
+        # Detect when the user finishes selecting text
+        self._text.bind("<ButtonRelease-1>", self.mouseUp)
+
         tooltipText = ToolTip(self._text)
         tooltipText.follow = True 
         tooltipText.delay = 0.1
