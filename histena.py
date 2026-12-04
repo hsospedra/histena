@@ -925,13 +925,41 @@ class UI(object):
 
         self._tabs.add(self._docsTab, text="annotate")
 
-        self._worksList = tk.Listbox(self._docsTab, exportselection=False, selectmode=tk.SINGLE, width = 20,font=("arial", 12)) 
+        self._worksList = tk.Listbox(
+            self._docsTab,
+            exportselection=False,
+            selectmode=tk.SINGLE,
+            width=24,
+            font=("Arial", 14),
+            bg="#F4F6F8",
+            fg="#202329",
+            selectbackground="#B2D4F7",
+            selectforeground="#202329",
+            borderwidth=0,
+            highlightthickness=0)
+
         self._worksList.bind('<<ListboxSelect>>',self.selectWork)
-        self._worksList.pack(side = tk.LEFT, fill = tk.Y)
+        self._worksList.pack(side = tk.LEFT, fill = tk.Y, padx=(0, 8))
+
+        # Vertical separator between Works and Docs
+        separator = ttk.Separator(self._docsTab, orient=tk.VERTICAL)
+        separator.pack(side=tk.LEFT, fill=tk.Y)
 
         self.updateWorkList()
-     
-        self._docsList = tk.Listbox(self._docsTab, exportselection=False, selectmode=tk.SINGLE, width = 20,font=("arial", 12))
+
+        self._docsList = tk.Listbox(
+            self._docsTab,
+            exportselection=False,
+            selectmode=tk.SINGLE,
+            width=24,
+            font=("Arial", 14),
+            bg="#F4F6F8",
+            fg="#202329",
+            selectbackground="#B2D4F7",
+            selectforeground="#202329",
+            borderwidth=0,
+            highlightthickness=0)
+        
         self._docsList.pack(side = tk.LEFT, fill = tk.Y)
 
         self._docsList.bind('<<ListboxSelect>>',self.selectDoc)
@@ -1218,11 +1246,36 @@ class UI(object):
         self._window.after(100, self.updateTooltip, tooltipText)
 
         self.resetTags()
-        citedTextFrame = tk.Frame(citeFrame)
-        citedTextFrame.pack(fill=tk.X, pady=5)
 
-        self._citedText = tk.Text(citedTextFrame, font=("arial","14","italic"), height=10)
-        self._citedText.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # Selected text container
+        citedTextFrame = ctk.CTkFrame(
+            citeFrame,
+            corner_radius=8)
+        citedTextFrame.pack(fill=tk.X, padx=10, pady=5)
+
+        # Match the selected text background to the appearance mode
+        if ctk.get_appearance_mode() == "Dark":
+            citedBackground = "#202329"
+            citedTextColor = "#E5E7EB"
+        else:
+            citedBackground = "#FFFFFF"
+            citedTextColor = "#202329"
+
+        # Selected text preview
+        self._citedText = tk.Text(
+            citedTextFrame,
+            font=("Arial", 16, "italic"),
+            height=10,
+            wrap=tk.WORD,
+            bg=citedBackground,
+            fg=citedTextColor,
+            insertbackground=citedTextColor,
+            borderwidth=0,
+            highlightthickness=0,
+            padx=12,
+            pady=10)
+        
+        self._citedText.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5, pady=5)
 
         # Annotation controls
         options = ctk.CTkFrame(citeFrame, corner_radius=8)
